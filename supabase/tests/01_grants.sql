@@ -95,3 +95,36 @@ grant execute on function public.decide_write_off(uuid, boolean, text) to authen
 grant execute on function public.site_loss_report(uuid, timestamptz, timestamptz) to authenticated;
 
 revoke update, delete on public.inventory_movements from anon, authenticated;
+
+-- M5.
+grant select, insert, update, delete on public.vehicle_types                 to authenticated;
+grant select, insert, update, delete on public.vehicle_document_requirements to authenticated;
+grant select, insert, update, delete on public.logistics_providers           to authenticated;
+grant select, insert, update, delete on public.provider_service_areas        to authenticated;
+grant select, insert, update, delete on public.provider_documents            to authenticated;
+grant select, insert, update, delete on public.delivery_jobs                 to authenticated;
+grant select, insert, update, delete on public.delivery_job_declines         to authenticated;
+grant select, insert, update, delete on public.delivery_job_events           to authenticated;
+grant select, insert, update, delete on public.delivery_job_locations        to authenticated;
+grant select, insert, update, delete on public.delivery_proofs               to authenticated;
+grant usage on all sequences in schema public to authenticated;
+
+grant execute on function public.provider_missing_documents(uuid) to authenticated;
+grant execute on function public.provider_is_eligible(uuid) to authenticated;
+grant execute on function public.review_provider_document(uuid, boolean, text) to authenticated;
+grant execute on function public.set_provider_status(uuid, public.provider_status, text) to authenticated;
+grant execute on function public.setting_text(text, text) to authenticated;
+grant execute on function public.provider_fits_job(uuid, uuid) to authenticated;
+grant execute on function public.job_on_offer_to_me(uuid) to authenticated;
+grant execute on function public.create_delivery_job(uuid, uuid, text, text, text, uuid, numeric, text, boolean, timestamptz, timestamptz, numeric) to authenticated;
+grant execute on function public.offer_job(uuid, uuid) to authenticated;
+grant execute on function public.cancel_job(uuid, text) to authenticated;
+grant execute on function public.providers_for_job(uuid) to authenticated;
+grant execute on function public.accept_job(uuid) to authenticated;
+grant execute on function public.decline_job(uuid) to authenticated;
+grant execute on function public.advance_job(uuid, public.delivery_job_status, timestamptz, text) to authenticated;
+grant execute on function public.record_job_location(uuid, numeric, numeric) to authenticated;
+grant execute on function public.submit_delivery_proof(uuid, text, public.proof_evidence_kind, text, timestamptz, uuid) to authenticated;
+grant execute on function public.confirm_delivery(uuid) to authenticated;
+
+revoke update, delete on public.delivery_job_events from anon, authenticated;
