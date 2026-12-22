@@ -3,37 +3,62 @@
 Working plan for delivery. The authoritative scope is [`PRD.md`](../PRD.md); this tracks
 what is being built right now and what comes next.
 
-## Now (this slice) — M3: bagsakan operations
+## Now (this slice) — M5: logistics
 
-**Done = produce can be received, agreed by its farmer, held, moved and written
-off at a trading post, with every kilogram accounted for by a recorded movement.**
+**Done = somebody with a vehicle can register, be checked, take a job they can
+actually do, carry it, and prove they delivered it — and the buyer can watch.**
 
-- [x] Sites, and staff assigned to them: the operator role says what somebody may
-      do, the assignment says where. Neither alone grants anything
-- [x] Intake (FR-13): farmer, commodity, gross and net weight, grade, arrival
-      time, operator taken from the session; matched to a listing, a confirmed
-      order, or a walk-in. The farmer is found by exact mobile number through a
-      logged lookup that returns a name and nothing else
-- [x] Offline capture and sync (FR-13): a record saved without signal is kept on
-      the device and replayed; a replay is recognised and changes nothing; a
-      clash is **held for a person to resolve, never merged and never dropped**
-- [x] Grading (FR-14): the standard applied is recorded and immutable; the farmer
-      agrees or disagrees on their own device; a photograph of the lot is required
-      before agreement; agreeing issues a receipt number in-app at once
-- [x] Inventory (FR-15): a lot's quantity is the sum of its movements and the
-      database refuses any other value, from any role; per-commodity age limits
-      flag lots held too long; transfers leave one site and count at the other
-      only on receipt
-- [x] Write-offs (FR-16): quantity, reason, responsible stage and value; above a
-      threshold — measured across one person's last 24 hours, so splitting a loss
-      does not avoid review — a second person must approve. Loss is reported
-      against G2's 5% target
-- [x] 126 further database assertions; 264 in total
+- [x] Provider registration (FR-17): vehicle type, plate, capacity, refrigeration,
+      service area; licence and registration images with expiry dates, reviewed by
+      compliance. **Eligibility is computed, never stored**, so a document that
+      lapsed this morning stops new jobs this morning with nobody acting. Changing
+      the vehicle sends a verified provider back to the queue
+- [x] Jobs (FR-18): pickup, destination, commodity, weight, required vehicle,
+      window and payment shown before acceptance. First-come or assigned, by a
+      setting. One rule decides both what a provider can see and what they can
+      take, so an accepted job leaves everyone else's view. Declining is recorded
+      only to stop showing that job; nothing reads it against the provider
+- [x] Tracking (FR-19): assigned, collected, in transit, delivered, failed — each
+      an append-only event with the device's time, the server's time and who made
+      it. A failed delivery needs a reason. Location only with the provider's
+      standing consent, only while carrying, only when they press the button
+- [x] Proof of delivery (FR-20): recipient name, signature or photograph, and the
+      time of handover. A signature captured without signal is kept on the device
+      and sent later; a resend is recognised. The buyer confirms it — the provider
+      cannot confirm their own
+- [x] 88 further database assertions; 352 in total
+
+M1, M2, M3 and M5 are complete. Everything still unbuilt is listed under
+"Blocked" and "Later" below, with what it is waiting for.
 
 ## Next (ordered backlog)
 
-- [ ] **M5 — Logistics.** Provider onboarding, job assignment, tracking, proof of
-      delivery (FR-17 to FR-20)
+Nothing is buildable without an outside decision. In the order they unblock work:
+
+- [ ] **PRD Q6 — legal opinion on fund custody.** Unblocks M4 (the Vault), and
+      with it payment to providers against confirmed proof (FR-26), settlement
+      variance (FR-32) and splitting a cooperative's proceeds
+- [ ] **PRD Q8 — SMS gateway.** Unblocks every "nobody is told" item below
+- [ ] **PRD Q11 — grading standards.** Intake cannot start at a real site without it
+
+### Open from M5
+
+- [ ] **Nothing is paid.** A job records what it pays and the proof it will be
+      released against. The release is FR-26 and waits on the Vault
+- [ ] **Which papers the law requires is a placeholder.** Every vehicle needs a
+      licence and a registration and none needs insurance, until counsel says
+      which is required where (FR-17: "where required")
+- [ ] **Only proof of delivery works offline.** Collecting and in-transit updates
+      need a connection, though they are safe to replay. A photograph as proof
+      also needs one; a signature does not
+- [ ] **Location is a button, not tracking.** One position each time the provider
+      presses it. Continuous tracking is a background-permission and battery
+      decision for the pilot, and retention of positions is not yet scheduled
+- [ ] **A job is not tied to the stock it carries.** Dispatch (M3) and a delivery
+      job are recorded separately; nothing checks they agree
+- [ ] **Nobody is told** a job is available, accepted, or delivered — Q8 again
+- [ ] **A signature is drawn with a pointer.** Somebody who cannot use one is
+      covered by the photograph option, which needs a connection
 
 ### Open from M3
 

@@ -21,6 +21,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isCompliance = roles.includes('compliance') || roles.includes('admin');
   const worksAtSite = roles.includes('bagsakan_operator') || isTradingDesk;
   const isAdmin = roles.includes('admin');
+  // Anybody may register to deliver, so somebody with no role yet is offered it
+  // too; a verified provider keeps it.
+  const mayDeliver = roles.includes('logistics_provider') || roles.length === 0;
 
   return (
     <>
@@ -35,11 +38,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </>
         ) : null}
         {canBuy ? <Link href="/market">Market</Link> : null}
+        {canBuy ? <Link href="/tracking">Tracking</Link> : null}
+        {mayDeliver ? <Link href="/deliver">Deliver</Link> : null}
         <Link href="/orders">Orders</Link>
         {worksAtSite ? (
           <>
             <Link href="/bagsakan">Intake</Link>
             <Link href="/bagsakan/inventory">Stock</Link>
+            <Link href="/bagsakan/jobs">Delivery jobs</Link>
           </>
         ) : null}
         {isTradingDesk ? (
@@ -50,7 +56,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </>
         ) : null}
         {isAdmin ? <Link href="/admin/sites">Sites</Link> : null}
-        {isCompliance ? <Link href="/compliance/kyc">Verification queue</Link> : null}
+        {isCompliance ? (
+          <>
+            <Link href="/compliance/kyc">Verification queue</Link>
+            <Link href="/compliance/providers">Providers</Link>
+          </>
+        ) : null}
         <Link href="/verify">Verification</Link>
         <Link href="/profile">Profile</Link>
       </nav>
