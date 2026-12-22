@@ -36,14 +36,21 @@ function collectFieldErrors(issues: { path: PropertyKey[]; message: string }[]) 
 }
 
 /**
- * The database's own refusals are written as sentences for the person at the
- * scale ("only 12.000 kg of this lot is on hand"). Those are passed through.
- * Anything else — a constraint name, a connection error — is not theirs to
- * read, and gets the fallback.
+ * The database's own refusals are written as sentences for the person reading
+ * them ("only 12.000 kg of this lot is on hand"), and are raised with one of
+ * three codes. Only those are passed through. Anything else — an unknown
+ * function, a type error, an expired token, a constraint name — describes the
+ * system rather than the request, and gets the fallback.
  */
-function refusal(message: string | undefined, fallback: string): string {
-  if (!message) return fallback;
-  if (/violates|constraint|relation|column|syntax|permission denied|row-level/i.test(message)) {
+const REFUSAL_CODES = new Set(['23514', '42501', 'P0001']);
+
+function refusal(
+  error: { message?: string; code?: string } | null | undefined,
+  fallback: string,
+): string {
+  const message = error?.message;
+  if (!message || !error?.code || !REFUSAL_CODES.has(error.code)) return fallback;
+  if (/violates|constraint|relation|column|syntax|permission denied|row-level|schema|function/i.test(message)) {
     return fallback;
   }
   return message.charAt(0).toUpperCase() + message.slice(1) + (/[.!?]$/.test(message) ? '' : '.');
@@ -79,7 +86,7 @@ export async function lookupFarmer(
   const { data, error } = await supabase.rpc('find_farmer_by_mobile', {
     p_mobile: parsed.data.mobileNumber,
   });
-  if (error) return { error: refusal(error.message, 'Could not look that number up.') };
+  if (error) return { error: refusal(error, 'Could not look that number up.') };
 
   const found = (data as { id: string; display_name: string | null }[] | null)?.[0];
   if (!found) return { error: 'No farmer is registered with that number.' };
@@ -109,7 +116,8 @@ export async function lookupFarmer(
 }
 
 export interface IntakeResult {
-  outcome: 'recorded' | 'duplicate' | 'conflict' | 'rejected';
+  /** `signed_out` means nothing was decided: sign in and send it again. */
+  outcome: 'recorded' | 'duplicate' | 'conflict' | 'rejected' | 'signed_out';
   /** For `rejected`: why, in words for the operator. */
   error?: string;
   fieldErrors?: Record<string, string>;
@@ -128,7 +136,7 @@ export interface IntakeResult {
  * the record queued.
  */
 export async function submitIntake(input: Record<string, string>): Promise<IntakeResult> {
-  if (!(await getVerifiedUserId())) return { outcome: 'rejected', error: SESSION_EXPIRED };
+  if (!(await getVerifiedUserId())) return { outcome: 'signed_out', error: SESSION_EXPIRED };
 
   const parsed = intakeInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -146,7 +154,7 @@ export async function submitIntake(input: Record<string, string>): Promise<Intak
     p_mobile: v.mobileNumber,
   });
   if (lookupError) {
-    return { outcome: 'rejected', error: refusal(lookupError.message, 'Could not find the farmer.') };
+    return { outcome: 'rejected', error: refusal(lookupError, 'Could not find the farmer.') };
   }
   const farmer = (farmers as { id: string }[] | null)?.[0];
   if (!farmer) {
@@ -175,7 +183,7 @@ export async function submitIntake(input: Record<string, string>): Promise<Intak
   });
 
   if (error) {
-    return { outcome: 'rejected', error: refusal(error.message, 'Could not record the intake.') };
+    return { outcome: 'rejected', error: refusal(error, 'Could not record the intake.') };
   }
 
   revalidatePath('/bagsakan');
@@ -195,13 +203,19 @@ export async function attachIntakePhoto(
   const intakeId = String(formData.get('intakeId') ?? '');
   const path = String(formData.get('path') ?? '');
   if (!intakeId || !path) return { error: 'Missing photograph.' };
+  // `{site}/{intake}/photo.{ext}` exactly: no `..`, no extra segments, and the
+  // intake named in the path is the one being attached to.
+  const match = /^[0-9a-f-]{36}\/([0-9a-f-]{36})\/[a-z0-9_-]{1,40}\.(jpg|png|webp)$/i.exec(path);
+  if (!match || match[1]!.toLowerCase() !== intakeId.toLowerCase()) {
+    return { error: 'That is not a photograph we stored.' };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('attach_intake_photo', {
     p_intake_id: intakeId,
     p_path: path,
   });
-  if (error) return { error: refusal(error.message, 'Could not save the photograph.') };
+  if (error) return { error: refusal(error, 'Could not save the photograph.') };
 
   revalidatePath('/bagsakan');
   return { message: 'Photograph saved.' };
@@ -220,7 +234,7 @@ export async function voidIntake(
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('void_intake', { p_intake_id: intakeId, p_reason: reason });
-  if (error) return { error: refusal(error.message, 'Could not void the intake.') };
+  if (error) return { error: refusal(error, 'Could not void the intake.') };
 
   revalidatePath('/bagsakan');
   return { message: 'Voided.' };
@@ -244,7 +258,7 @@ export async function resolveConflict(
     p_resolution: decision,
     p_note: note,
   });
-  if (error) return { error: refusal(error.message, 'Could not resolve the conflict.') };
+  if (error) return { error: refusal(error, 'Could not resolve the conflict.') };
 
   revalidatePath('/bagsakan');
   return {
@@ -273,7 +287,7 @@ export async function respondToIntake(
     p_agree: agree,
     p_note: note || null,
   });
-  if (error) return { error: refusal(error.message, 'Could not record your answer.') };
+  if (error) return { error: refusal(error, 'Could not record your answer.') };
 
   revalidatePath('/deliveries');
   return {
@@ -312,7 +326,7 @@ export async function dispatchLot(
     p_quantity_kg: parsed.data.quantityKg,
     p_reason: parsed.data.reason,
   });
-  if (error) return { error: refusal(error.message, 'Could not record the dispatch.') };
+  if (error) return { error: refusal(error, 'Could not record the dispatch.') };
 
   revalidatePath('/bagsakan/inventory');
   return { message: 'Dispatch recorded.' };
@@ -339,7 +353,7 @@ export async function transferLot(
     p_quantity_kg: parsed.data.quantityKg,
     p_reason: parsed.data.reason,
   });
-  if (error) return { error: refusal(error.message, 'Could not record the transfer.') };
+  if (error) return { error: refusal(error, 'Could not record the transfer.') };
 
   revalidatePath('/bagsakan/inventory');
   return { message: 'Sent. It counts at the other site once they receive it.' };
@@ -356,7 +370,7 @@ export async function receiveTransfer(
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('receive_transfer', { p_transfer_id: transferId });
-  if (error) return { error: refusal(error.message, 'Could not receive the transfer.') };
+  if (error) return { error: refusal(error, 'Could not receive the transfer.') };
 
   revalidatePath('/bagsakan/inventory');
   return { message: 'Received into stock.' };
@@ -387,7 +401,7 @@ export async function requestWriteOff(
     p_reason: parsed.data.reason,
     p_stage: parsed.data.stage,
   });
-  if (error) return { error: refusal(error.message, 'Could not record the write-off.') };
+  if (error) return { error: refusal(error, 'Could not record the write-off.') };
 
   revalidatePath('/bagsakan/inventory');
   const pending = (data as { status?: string } | null)?.status === 'pending_approval';
@@ -416,7 +430,7 @@ export async function decideWriteOff(
     p_approve: approve,
     p_note: note || null,
   });
-  if (error) return { error: refusal(error.message, 'Could not record the decision.') };
+  if (error) return { error: refusal(error, 'Could not record the decision.') };
 
   revalidatePath('/trading/write-offs');
   return { message: approve ? 'Approved. The stock has been written off.' : 'Rejected.' };

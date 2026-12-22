@@ -32,6 +32,18 @@ enable_refresh_token_rotation = true
 enable_signup = true
 enable_anonymous_sign_ins = false
 
+# An OTP request costs an SMS and is open to anyone who can reach the login page,
+# so it is throttled here. These apply to the local stack; a deployed GoTrue takes
+# the same limits from its GOTRUE_RATE_LIMIT_* environment variables, and those
+# must be set there too.
+[auth.rate_limit]
+# SMS messages per hour, across the whole project.
+sms_sent = 30
+# OTP verifications per five minutes, per IP address.
+token_verifications = 30
+# Sign-in and sign-up requests per five minutes, per IP address.
+sign_in_sign_ups = 30
+
 [auth.email]
 enable_signup = false
 enable_confirmations = false
@@ -39,6 +51,8 @@ enable_confirmations = false
 [auth.sms]
 enable_signup = true
 enable_confirmations = true
+# One code per number per minute, so one number cannot be flooded.
+max_frequency = "60s"
 # Local development prints the OTP to the auth container log instead of sending an
 # SMS, so the real flow can be exercised without a paid provider. Configure a real
 # provider (Twilio, Vonage, MessageBird) for any deployed environment.

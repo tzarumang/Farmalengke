@@ -32,7 +32,8 @@ export default async function BagsakanPage({
 }: {
   searchParams: Promise<{ site?: string }>;
 }) {
-  if (!(await getVerifiedUserId())) redirect('/login');
+  const userId = await getVerifiedUserId();
+  if (!userId) redirect('/login');
 
   const roles = await getVerifiedRoles();
   const isOperator = roles.includes('bagsakan_operator');
@@ -100,7 +101,7 @@ export default async function BagsakanPage({
       {isOperator ? (
         <section className={styles.section}>
           <h2>Record a delivery</h2>
-          <IntakeForm siteId={site.id} commodities={commodities} standards={standards} />
+          <IntakeForm siteId={site.id} userId={userId} commodities={commodities} standards={standards} />
         </section>
       ) : (
         <Notice tone="info">
