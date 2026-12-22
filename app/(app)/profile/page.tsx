@@ -4,7 +4,12 @@ import { redirect } from 'next/navigation';
 import { Notice } from '@/components/ui/Notice';
 import { signOut } from '@/features/auth/actions';
 import { ProfileForm } from '@/features/profile/components/ProfileForm';
-import { getOwnProfile, getVerifiedUserId } from '@/features/profile/data';
+import {
+  ensureOwnProfile,
+  getOwnProfile,
+  getVerifiedMobileNumber,
+  getVerifiedUserId,
+} from '@/features/profile/data';
 
 export const metadata: Metadata = { title: 'Your profile — Farmalengke' };
 
@@ -20,7 +25,13 @@ export default async function ProfilePage() {
   const userId = await getVerifiedUserId();
   if (!userId) redirect('/login');
 
-  const profile = await getOwnProfile();
+  // A first sign-in has no profile row yet. It is created here, as the user, with
+  // the number from their verified token: this is where sign-in lands.
+  let profile = await getOwnProfile();
+  if (!profile) {
+    const mobileNumber = await getVerifiedMobileNumber();
+    if (mobileNumber) profile = await ensureOwnProfile(mobileNumber);
+  }
 
   // Empty state: authenticated, but the profile row does not exist yet.
   if (!profile) {

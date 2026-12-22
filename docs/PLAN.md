@@ -41,6 +41,35 @@ Nothing is buildable without an outside decision. In the order they unblock work
 - [ ] **PRD Q8 — SMS gateway.** Unblocks every "nobody is told" item below
 - [ ] **PRD Q11 — grading standards.** Intake cannot start at a real site without it
 
+### Open from the security review
+
+A review of everything built through M5 found and closed the holes listed in
+`supabase/migrations/20261223000100_security_hardening.sql` (each has a test in
+`supabase/tests/09_security_hardening_test.sql`). What it found and did **not**
+close, because each needs a decision or a running stack:
+
+- [ ] **No captcha on requesting a sign-in code.** Each request costs an SMS.
+      Rate limits are set for the local stack in `supabase/config.toml`; a deployed
+      auth server needs the same limits in its own `GOTRUE_RATE_LIMIT_*` settings,
+      and a captcha provider chosen and wired into the login form
+- [ ] **Sign-in requests all come from the app server's address**, so the auth
+      server's per-address limits treat every user as one. Forward the client
+      address, or throttle in front of the app
+- [ ] **A revoked role lasts until the token refreshes** (up to an hour) for
+      screens gated in the app. The database functions are gated by the same token
+- [ ] **Dispatching stock needs no second person.** One operator can dispatch any
+      quantity with a typed reason, which sidesteps write-off approval. Tying a
+      dispatch to an order or delivery job (see "Open from M5") closes it
+- [ ] **An admin can assign themselves to a site.** Admins are trusted today;
+      separation of duties for admins is not designed
+- [ ] **Account status is never set to active.** Suspended and closed accounts are
+      now stopped from trading; nothing requires `active`, because nothing sets it
+- [ ] **The auth server's access to the token hook is untested.** The grants it
+      needs are in the migration but only take effect on a real Supabase stack,
+      which this project has not yet been run against
+- [ ] **The Content-Security-Policy was tested on the sign-in page only**, in a
+      real browser. The signed-in screens need the same check against a live stack
+
 ### Open from M5
 
 - [ ] **Nothing is paid.** A job records what it pays and the proof it will be

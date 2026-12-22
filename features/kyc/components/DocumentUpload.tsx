@@ -60,12 +60,15 @@ export function DocumentUpload({
 
     setUploading(true);
     const supabase = createClient();
+    const path = documentStoragePath(userId, submissionId, documentType);
+    // Replacing a photo is a withdrawal followed by a new upload: the storage
+    // policies allow both while the application is still a draft, and deliberately
+    // allow neither once it has been sent for review. Nothing to remove the first
+    // time, which is not an error.
+    await supabase.storage.from('kyc-documents').remove([path]);
     const { error } = await supabase.storage
       .from('kyc-documents')
-      .upload(documentStoragePath(userId, submissionId, documentType), file, {
-        upsert: true,
-        contentType: file.type,
-      });
+      .upload(path, file, { contentType: file.type });
     setUploading(false);
 
     if (error) {

@@ -301,18 +301,20 @@ begin
 end $$;
 
 \echo ''
-\echo '=== audit_log: the actor is taken from the session, not from the caller ==='
+\echo '=== audit_log: nobody appends to it by hand ==='
 
+-- The log is written by triggers. If a person could call the recording function
+-- themselves they could forge any entry, before and after states included.
 do $$
-declare v uuid;
+declare n int;
 begin
   call pg_temp.become('11111111-1111-1111-1111-111111111111');
-  perform public.record_audit_event('test.event', 'profiles', 'x');
+  call pg_temp.denied(
+    $q$select public.record_audit_event('test.event', 'profiles', 'x')$q$,
+    'a signed-in user cannot write an audit entry directly');
   reset role;
-  select actor_id into v from public.audit_log
-   where action = 'test.event' order by id desc limit 1;
-  call pg_temp.ok(v = '11111111-1111-1111-1111-111111111111',
-                  'the recorded actor is the session user');
+  select count(*) into n from public.audit_log where action = 'test.event';
+  call pg_temp.ok(n = 0, 'and nothing was written');
 end $$;
 reset role;
 

@@ -31,6 +31,12 @@ insert into public.profiles (id, mobile_number, display_name, kyc_tier)
 select id, phone, 'Person ' || right(id::text, 1), 'tier_2' from auth.users
  where id::text like 'dddddddd-%';
 
+-- The files the providers' documents will point at. A document can only be
+-- recorded for a file that is in storage.
+insert into storage.objects (bucket_id, name)
+select 'provider-documents', 'dddddddd-0000-0000-0000-00000000000' || n || '/' || f
+from generate_series(1, 9) n, unnest(array['licence.jpg', 'or-cr.jpg', 'insurance.jpg']) f;
+
 insert into public.farms (id, farmer_id, name, region_code, barangay, city_municipality, province)
 values ('66666666-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000008',
         'Farm', 'PH-CAR', 'Betag', 'La Trinidad', 'Benguet');
