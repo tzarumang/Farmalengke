@@ -163,9 +163,17 @@ export const providerInputSchema = z.object({
   serviceRegions: z.array(z.string().min(1)).min(1, 'Choose at least one area you deliver in.'),
 });
 
+/** `{uuid}/{name}.{ext}` and nothing else: no `..`, no extra segments, no other file types. */
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const PROVIDER_DOCUMENT_PATH = new RegExp(
+  `^${UUID}/(${PROVIDER_DOCUMENT_TYPES.join('|')})-\\d{1,16}\\.(jpg|png|webp)$`,
+  'i',
+);
+const PROOF_PATH = new RegExp(`^${UUID}/(signature|photo)\\.(jpg|png|webp)$`, 'i');
+
 export const providerDocumentInputSchema = z.object({
   documentType: z.enum(PROVIDER_DOCUMENT_TYPES),
-  path: z.string().min(1),
+  path: z.string().regex(PROVIDER_DOCUMENT_PATH, 'That is not a document we stored.'),
   expiresOn: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the expiry date printed on the document.'),
@@ -200,7 +208,12 @@ export const proofInputSchema = z.object({
   jobId: z.string().uuid(),
   recipientName: z.string().trim().min(1, 'Enter who received it.').max(160),
   evidenceKind: z.enum(['signature', 'photo']),
-  evidencePath: z.string().min(1),
+  evidencePath: z.string().regex(PROOF_PATH, 'That is not a proof we stored.'),
   capturedAt: z.string().datetime({ offset: true }),
   clientReference: z.string().uuid(),
-});
+})
+  // The file must be this job's, and of the kind claimed.
+  .refine((v) => v.evidencePath.toLowerCase().startsWith(`${v.jobId.toLowerCase()}/${v.evidenceKind}.`), {
+    path: ['evidencePath'],
+    message: 'That is not a proof we stored.',
+  });

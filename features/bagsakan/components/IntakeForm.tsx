@@ -28,18 +28,23 @@ type Feedback = { tone: 'success' | 'error' | 'info'; text: string } | null;
  */
 export function IntakeForm({
   siteId,
+  userId,
   commodities,
   standards,
 }: {
   siteId: string;
+  /** The signed-in operator: the offline queue is theirs alone. */
+  userId: string;
   commodities: Commodity[];
   standards: GradingStandard[];
 }) {
-  const queue = useSyncExternalStore(
+  const everyQueued = useSyncExternalStore(
     intakeQueue.subscribe,
     intakeQueue.getSnapshot,
     intakeQueue.getServerSnapshot,
   );
+  const queue = everyQueued.filter((entry) => entry.userId === userId);
+  const othersQueued = everyQueued.length - queue.length;
 
   const formRef = useRef<HTMLFormElement>(null);
   const [mobile, setMobile] = useState('');
@@ -60,9 +65,13 @@ export function IntakeForm({
     setSending(true);
     try {
       for (const entry of intakeQueue.getSnapshot()) {
-        if (entry.rejection) continue;
+        if (entry.rejection || entry.userId !== userId) continue;
         const reference = entry.payload.clientReference ?? '';
         const result = await submitIntake(entry.payload);
+        if (result.outcome === 'signed_out') {
+          setFeedback({ tone: 'error', text: 'You are signed out. Sign in again to send the saved records.' });
+          break;
+        }
         if (result.outcome === 'rejected') {
           intakeQueue.markRejected(reference, result.error ?? 'The server refused this record.');
         } else {
@@ -80,7 +89,7 @@ export function IntakeForm({
     } finally {
       setSending(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     const onOnline = () => void flush();
@@ -128,7 +137,7 @@ export function IntakeForm({
 
     try {
       const result = await submitIntake(payload);
-      if (result.outcome === 'rejected') {
+      if (result.outcome === 'rejected' || result.outcome === 'signed_out') {
         setFieldErrors(result.fieldErrors ?? {});
         setFeedback({ tone: 'error', text: result.error ?? 'Could not record the intake.' });
         return;
@@ -147,6 +156,7 @@ export function IntakeForm({
     } catch {
       const commodity = commodities.find((c) => c.id === commodityId)?.nameEn ?? 'Produce';
       const entry: QueuedIntake = {
+        userId,
         payload,
         summary: `${commodity}, ${payload.grossWeightKg} kg gross, ${payload.grade} — ${mobile}`,
         queuedAt: payload.arrivedAt ?? '',
@@ -175,6 +185,13 @@ export function IntakeForm({
 
   return (
     <>
+      {othersQueued > 0 ? (
+        <Notice tone="info">
+          {othersQueued === 1 ? 'One record' : `${othersQueued} records`} saved on this device by
+          another account {othersQueued === 1 ? 'has' : 'have'} not been sent. Only that person can
+          send {othersQueued === 1 ? 'it' : 'them'}: ask them to sign in here.
+        </Notice>
+      ) : null}
       {queue.length > 0 ? (
         <section className={styles.queue} aria-label="Records waiting to send">
           <h3>Waiting to send ({queue.length})</h3>

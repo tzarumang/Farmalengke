@@ -166,7 +166,7 @@ export default async function DeliverPage() {
                     {provider.sharesLocation ? <SendLocation jobId={job.id} /> : null}
                     <details open={job.status === 'in_transit'}>
                       <summary>Record the delivery</summary>
-                      <ProofCapture jobId={job.id} />
+                      <ProofCapture jobId={job.id} userId={userId} />
                     </details>
                   </>
                 ) : null}

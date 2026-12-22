@@ -29,10 +29,22 @@ function collectFieldErrors(issues: { path: PropertyKey[]; message: string }[]) 
   return fieldErrors;
 }
 
-/** Passes through the database's own sentences; hides anything that is not one. */
-function refusal(message: string | undefined, fallback: string): string {
-  if (!message) return fallback;
-  if (/violates|constraint|relation|column|syntax|permission denied|row-level/i.test(message)) {
+/**
+ * The database's own refusals are written as sentences for the person reading
+ * them ("only 12.000 kg of this lot is on hand"), and are raised with one of
+ * three codes. Only those are passed through. Anything else — an unknown
+ * function, a type error, an expired token, a constraint name — describes the
+ * system rather than the request, and gets the fallback.
+ */
+const REFUSAL_CODES = new Set(['23514', '42501', 'P0001']);
+
+function refusal(
+  error: { message?: string; code?: string } | null | undefined,
+  fallback: string,
+): string {
+  const message = error?.message;
+  if (!message || !error?.code || !REFUSAL_CODES.has(error.code)) return fallback;
+  if (/violates|constraint|relation|column|syntax|permission denied|row-level|schema|function/i.test(message)) {
     return fallback;
   }
   return message.charAt(0).toUpperCase() + message.slice(1) + (/[.!?]$/.test(message) ? '' : '.');
@@ -85,7 +97,7 @@ export async function saveProvider(
   const { error } = existing
     ? await supabase.from('logistics_providers').update(vehicle).eq('id', userId)
     : await supabase.from('logistics_providers').insert({ id: userId, ...vehicle });
-  if (error) return { error: refusal(error.message, 'Could not save your registration.') };
+  if (error) return { error: refusal(error, 'Could not save your registration.') };
 
   // Add the chosen areas before removing the others, so a failure part-way
   // leaves the provider with too many areas rather than none.
@@ -190,7 +202,7 @@ export async function reviewProviderDocument(
     p_approve: approve,
     p_reason: reason || null,
   });
-  if (error) return { error: refusal(error.message, 'Could not record the decision.') };
+  if (error) return { error: refusal(error, 'Could not record the decision.') };
 
   revalidatePath('/compliance/providers');
   return { message: approve ? 'Document verified.' : 'Document rejected.' };
@@ -215,7 +227,7 @@ export async function setProviderStatus(
     p_status: decision,
     p_reason: reason || null,
   });
-  if (error) return { error: refusal(error.message, 'Could not record the decision.') };
+  if (error) return { error: refusal(error, 'Could not record the decision.') };
 
   revalidatePath('/compliance/providers');
   return { message: decision === 'verified' ? 'Provider verified.' : 'Provider suspended.' };
@@ -277,7 +289,7 @@ export async function createJob(
     p_window_end: end.toISOString(),
     p_payment_amount: v.paymentAmount,
   });
-  if (error) return { error: refusal(error.message, 'Could not create the job.') };
+  if (error) return { error: refusal(error, 'Could not create the job.') };
 
   revalidatePath('/bagsakan/jobs');
   return { message: 'Job created.' };
@@ -296,7 +308,7 @@ export async function offerJob(
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('offer_job', { p_job_id: jobId, p_provider: providerId });
-  if (error) return { error: refusal(error.message, 'Could not offer the job.') };
+  if (error) return { error: refusal(error, 'Could not offer the job.') };
 
   revalidatePath('/bagsakan/jobs');
   return { message: 'Offered. They still have to accept it.' };
@@ -315,7 +327,7 @@ export async function cancelJob(
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('cancel_job', { p_job_id: jobId, p_reason: reason });
-  if (error) return { error: refusal(error.message, 'Could not cancel the job.') };
+  if (error) return { error: refusal(error, 'Could not cancel the job.') };
 
   revalidatePath('/bagsakan/jobs');
   return { message: 'Cancelled.' };
@@ -335,7 +347,7 @@ export async function respondToJob(
   const { error } = await supabase.rpc(accept ? 'accept_job' : 'decline_job', {
     p_job_id: jobId,
   });
-  if (error) return { error: refusal(error.message, 'Could not record your answer.') };
+  if (error) return { error: refusal(error, 'Could not record your answer.') };
 
   revalidatePath('/deliver');
   return {
@@ -369,7 +381,7 @@ export async function advanceJob(
     p_occurred_at: new Date().toISOString(),
     p_reason: reason || null,
   });
-  if (error) return { error: refusal(error.message, 'Could not update the job.') };
+  if (error) return { error: refusal(error, 'Could not update the job.') };
 
   revalidatePath('/deliver');
   return { message: 'Updated.' };
@@ -399,7 +411,7 @@ export async function sendJobLocation(
     p_latitude: Number(latitude.toFixed(4)),
     p_longitude: Number(longitude.toFixed(4)),
   });
-  if (error) return { error: refusal(error.message, 'Could not send your location.') };
+  if (error) return { error: refusal(error, 'Could not send your location.') };
   return {};
 }
 
@@ -408,7 +420,8 @@ export async function sendJobLocation(
 // ---------------------------------------------------------------------------
 
 export interface ProofResult {
-  outcome: 'recorded' | 'duplicate' | 'rejected';
+  /** `signed_out` means nothing was decided: sign in and send it again. */
+  outcome: 'recorded' | 'duplicate' | 'rejected' | 'signed_out';
   error?: string;
 }
 
@@ -418,7 +431,7 @@ export interface ProofResult {
  * so a resend is answered with `duplicate` rather than a second proof.
  */
 export async function submitProof(input: Record<string, string>): Promise<ProofResult> {
-  if (!(await getVerifiedUserId())) return { outcome: 'rejected', error: SESSION_EXPIRED };
+  if (!(await getVerifiedUserId())) return { outcome: 'signed_out', error: SESSION_EXPIRED };
 
   const parsed = proofInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -439,7 +452,7 @@ export async function submitProof(input: Record<string, string>): Promise<ProofR
     p_client_reference: v.clientReference,
   });
   if (error) {
-    return { outcome: 'rejected', error: refusal(error.message, 'Could not record the proof.') };
+    return { outcome: 'rejected', error: refusal(error, 'Could not record the proof.') };
   }
 
   revalidatePath('/deliver');
@@ -457,7 +470,7 @@ export async function confirmDelivery(
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('confirm_delivery', { p_job_id: jobId });
-  if (error) return { error: refusal(error.message, 'Could not confirm the delivery.') };
+  if (error) return { error: refusal(error, 'Could not confirm the delivery.') };
 
   revalidatePath('/tracking');
   return { message: 'Confirmed. Thank you.' };

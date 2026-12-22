@@ -10,6 +10,8 @@
  */
 
 export interface QueuedProof {
+  /** The account that captured it. Only that account is shown it or may send it. */
+  userId?: string;
   jobId: string;
   recipientName: string;
   signatureDataUrl: string;
@@ -65,7 +67,10 @@ export const proofQueue = {
   getSnapshot: read,
   getServerSnapshot: (): QueuedProof[] => EMPTY,
   add(entry: QueuedProof): boolean {
-    return write([...read().filter((e) => e.jobId !== entry.jobId), entry]);
+    return write([
+      ...read().filter((e) => !(e.jobId === entry.jobId && e.userId === entry.userId)),
+      entry,
+    ]);
   },
   remove(clientReference: string): void {
     write(read().filter((e) => e.clientReference !== clientReference));

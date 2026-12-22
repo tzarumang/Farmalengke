@@ -9,10 +9,15 @@
  * the server recognise a resend as the same record rather than a second lot.
  *
  * An entry holds the farmer's mobile number, on what may be a shared site
- * device. It is removed the moment the server has answered for it.
+ * device. It is removed the moment the server has answered for it, and it is
+ * only ever shown to, or sent by, the account that recorded it: a second
+ * operator signing in on the same device must not send the first one's records
+ * under their own name.
  */
 
 export interface QueuedIntake {
+  /** The account that recorded it. Entries without one predate this field and are never sent. */
+  userId?: string;
   payload: Record<string, string>;
   /** Shown to the operator so they can tell queued records apart. */
   summary: string;

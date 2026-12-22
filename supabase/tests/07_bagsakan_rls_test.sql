@@ -486,6 +486,11 @@ begin
     format($q$select public.attach_intake_photo(%L, %L)$q$, pg_temp.g('intake1'),
            pg_temp.g('site1')::text || '/' || pg_temp.g('intake_walkin')::text || '/x.jpg'),
     'an intake cannot be pointed at another intake''s photograph');
+  call pg_temp.denied(
+    format($q$select public.attach_intake_photo(%L, %L)$q$, pg_temp.g('intake1'), v_path),
+    'nor at a photograph that was never uploaded');
+  insert into storage.objects (bucket_id, name) values ('intake-photos', v_path);
+  call pg_temp.ok(true, 'an operator can upload into their own site''s folder');
   perform public.attach_intake_photo(pg_temp.g('intake1'), v_path);
   -- No update policy exists, so this matches no rows rather than raising.
   update public.intakes set gross_weight_kg = 500 where id = pg_temp.g('intake1');
@@ -561,6 +566,8 @@ begin
   r := pg_temp.intake(pg_temp.g('site1'), 'cccccccc-0000-0000-0000-000000000001',
                       'order_line', null, pg_temp.g('line'), 82, gen_random_uuid());
   insert into t values ('intake_line', (r ->> 'intake_id')::uuid);
+  insert into storage.objects (bucket_id, name) values ('intake-photos',
+    pg_temp.g('site1')::text || '/' || pg_temp.g('intake_line')::text || '/lot.jpg');
   perform public.attach_intake_photo(pg_temp.g('intake_line'),
     pg_temp.g('site1')::text || '/' || pg_temp.g('intake_line')::text || '/lot.jpg');
   reset role;
@@ -588,8 +595,6 @@ begin
   v_path := pg_temp.g('site1')::text || '/' || pg_temp.g('intake1')::text || '/lot.jpg';
 
   call pg_temp.become('cccccccc-0000-0000-0000-000000000003');
-  insert into storage.objects (bucket_id, name) values ('intake-photos', v_path);
-  call pg_temp.ok(true, 'an operator can upload into their own site''s folder');
   call pg_temp.denied(
     format($q$insert into storage.objects (bucket_id, name)
               values ('intake-photos', %L)$q$,
@@ -603,7 +608,7 @@ begin
 
   call pg_temp.become('cccccccc-0000-0000-0000-000000000001');
   select count(*) into n from storage.objects where bucket_id = 'intake-photos';
-  call pg_temp.ok(n = 1, 'the farmer can see the photograph of their own lot');
+  call pg_temp.ok(n = 2, 'the farmer can see the photographs of their own two lots');
   reset role;
   call pg_temp.become('cccccccc-0000-0000-0000-000000000002');
   select count(*) into n from storage.objects where bucket_id = 'intake-photos';

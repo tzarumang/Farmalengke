@@ -29,7 +29,9 @@ function looksOffline(message: string | undefined): boolean {
  * Uploads the evidence and records the proof. Throws only when the server could
  * not be reached, so the caller knows to keep the proof and try again.
  */
-async function deliver(entry: QueuedProof): Promise<{ ok: boolean; error?: string }> {
+async function deliver(
+  entry: QueuedProof,
+): Promise<{ ok: boolean; signedOut?: boolean; error?: string }> {
   const path = proofPath(entry.jobId, 'signature', 'image/png');
   const { error } = await createClient()
     .storage.from('delivery-proofs')
@@ -49,6 +51,7 @@ async function deliver(entry: QueuedProof): Promise<{ ok: boolean; error?: strin
     capturedAt: entry.capturedAt,
     clientReference: entry.clientReference,
   });
+  if (result.outcome === 'signed_out') return { ok: false, signedOut: true, error: result.error };
   return result.outcome === 'rejected' ? { ok: false, error: result.error } : { ok: true };
 }
 
@@ -56,14 +59,15 @@ async function deliver(entry: QueuedProof): Promise<{ ok: boolean; error?: strin
  * Proof of delivery (FR-20): who received it, their signature or a photograph,
  * and when — by this device's clock at the handover, not when it synced.
  */
-export function ProofCapture({ jobId }: { jobId: string }) {
+export function ProofCapture({ jobId, userId }: { jobId: string; userId: string }) {
   const router = useRouter();
   const queue = useSyncExternalStore(
     proofQueue.subscribe,
     proofQueue.getSnapshot,
     proofQueue.getServerSnapshot,
   );
-  const queued = queue.find((e) => e.jobId === jobId) ?? null;
+  // Only the account that captured a proof is shown it or may send it.
+  const queued = queue.find((e) => e.jobId === jobId && e.userId === userId) ?? null;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -72,20 +76,24 @@ export function ProofCapture({ jobId }: { jobId: string }) {
   const [feedback, setFeedback] = useState<Feedback>(null);
 
   const flush = useCallback(async () => {
-    const entry = proofQueue.getSnapshot().find((e) => e.jobId === jobId && !e.rejection);
+    const entry = proofQueue
+      .getSnapshot()
+      .find((e) => e.jobId === jobId && e.userId === userId && !e.rejection);
     if (!entry) return;
     try {
       const result = await deliver(entry);
       if (result.ok) {
         proofQueue.remove(entry.clientReference);
         router.refresh();
+      } else if (result.signedOut) {
+        setFeedback({ tone: 'error', text: 'You are signed out. Sign in again to send the saved proof.' });
       } else {
         proofQueue.markRejected(entry.clientReference, result.error ?? 'Refused.');
       }
     } catch {
       // Still offline; it stays queued.
     }
-  }, [jobId, router]);
+  }, [jobId, userId, router]);
 
   useEffect(() => {
     const onOnline = () => void flush();
@@ -155,6 +163,7 @@ export function ProofCapture({ jobId }: { jobId: string }) {
     try {
       if (hasInk) {
         const entry: QueuedProof = {
+          userId,
           jobId,
           recipientName,
           signatureDataUrl: canvasRef.current?.toDataURL('image/png') ?? '',
@@ -211,7 +220,7 @@ export function ProofCapture({ jobId }: { jobId: string }) {
           capturedAt,
           clientReference,
         });
-        if (result.outcome === 'rejected') {
+        if (result.outcome === 'rejected' || result.outcome === 'signed_out') {
           setFeedback({ tone: 'error', text: result.error ?? 'Could not record the proof.' });
           return;
         }
@@ -228,6 +237,7 @@ export function ProofCapture({ jobId }: { jobId: string }) {
   if (queued) {
     return (
       <div>
+        {feedback ? <Notice tone={feedback.tone}>{feedback.text}</Notice> : null}
         {queued.rejection ? (
           <Notice tone="error" title="The saved proof was refused">
             {queued.rejection}

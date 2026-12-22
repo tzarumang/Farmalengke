@@ -47,6 +47,22 @@ export async function getVerifiedUserId(): Promise<string | null> {
   return typeof data.claims.sub === 'string' ? data.claims.sub : null;
 }
 
+/**
+ * The mobile number this session signed in with, in E.164 form, from the verified
+ * token. The database only accepts a profile that carries this number, so it is
+ * read from the token and never from a form.
+ */
+export async function getVerifiedMobileNumber(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims) return null;
+
+  const phone = (data.claims as { phone?: unknown }).phone;
+  if (typeof phone !== 'string') return null;
+  const digits = phone.replace(/\D/g, '');
+  return /^[1-9][0-9]{7,14}$/.test(digits) ? `+${digits}` : null;
+}
+
 /** Roles come from the token, which the access token hook populates from user_roles. */
 export async function getVerifiedRoles(): Promise<string[]> {
   const supabase = await createClient();

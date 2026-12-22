@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 
 import '@/styles/globals.css';
 
@@ -15,7 +16,12 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page is rendered per request, so that Next.js can stamp its scripts with
+  // the nonce the Content-Security-Policy in proxy.ts allows for that request. A
+  // page prerendered at build time has no nonce, and the browser would block it.
+  await connection();
+
   return (
     <html lang="en">
       <body>
