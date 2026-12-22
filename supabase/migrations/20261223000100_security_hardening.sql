@@ -107,9 +107,10 @@ declare
 begin
   select u.phone into v_phone from auth.users u where u.id = new.id;
 
-  if v_phone is not null
-     and regexp_replace(new.mobile_number, '\D', '', 'g')
-         is distinct from regexp_replace(v_phone, '\D', '', 'g') then
+  -- An account with no verified phone has no number it may claim. Sign-in is by
+  -- phone only, so this refuses nobody real.
+  if regexp_replace(new.mobile_number, '\D', '', 'g')
+     is distinct from regexp_replace(v_phone, '\D', '', 'g') then
     raise exception 'the mobile number on a profile must be the one you signed in with'
       using errcode = 'check_violation';
   end if;
