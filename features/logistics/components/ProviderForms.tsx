@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
@@ -129,9 +129,15 @@ export function ProviderDocumentUpload({ providerId }: { providerId: string }) {
   const [path, setPath] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // True only for the one submit that follows a finished upload. Every other
+  // submit uploads first, so a second document never reuses the first one's file.
+  const uploaded = useRef(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    if (path) return; // Already uploaded: let the form action run.
+    if (uploaded.current) {
+      uploaded.current = false;
+      return; // Let the form action run with the path just set.
+    }
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -168,19 +174,15 @@ export function ProviderDocumentUpload({ providerId }: { providerId: string }) {
     }
 
     setPath(target);
+    uploaded.current = true;
     requestAnimationFrame(() => form.requestSubmit());
   }
 
   return (
-    <form
-      action={formAction}
-      onSubmit={(event) => void handleSubmit(event)}
-      key={state.message ? 'sent' : 'open'}
-      noValidate
-    >
+    <form action={formAction} onSubmit={(event) => void handleSubmit(event)} noValidate>
       {uploadError ? <Notice tone="error">{uploadError}</Notice> : null}
       <Feedback state={state} />
-      <input type="hidden" name="path" value={state.message ? '' : path} />
+      <input type="hidden" name="path" value={path} />
       <Select
         id="document-type"
         name="documentType"
