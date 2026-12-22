@@ -3,30 +3,60 @@
 Working plan for delivery. The authoritative scope is [`PRD.md`](../PRD.md); this tracks
 what is being built right now and what comes next.
 
-## Now (this slice) — M2 slice 4: cooperative accounts
+## Now (this slice) — M3: bagsakan operations
 
-**Done = farmers can sell as a group without any one of them becoming a way
-round the verification the others were held to.**
+**Done = produce can be received, agreed by its farmer, held, moved and written
+off at a trading post, with every kilogram accounted for by a recorded movement.**
 
-- [x] Cooperative registration, officer-run, with invitations a member accepts or
-      declines (FR-4)
-- [x] Consolidated listings: contributions must sum to the listing quantity before
-      it can be offered, so a group listing never claims volume nobody pledged
-- [x] **Each member's share is checked against their own KYC ceiling**, not the
-      officer's — prorated by the kilograms they contributed. The refusal names who
-- [x] Members keep their own farms, their own records and their own tier; the
-      cooperative aggregates the sale, not the identities
-- [x] 22 further database assertions; 138 in total
-
-M2 is complete: farm records and listings, priced marketplace orders, tiered
-verification, and cooperative accounts.
+- [x] Sites, and staff assigned to them: the operator role says what somebody may
+      do, the assignment says where. Neither alone grants anything
+- [x] Intake (FR-13): farmer, commodity, gross and net weight, grade, arrival
+      time, operator taken from the session; matched to a listing, a confirmed
+      order, or a walk-in. The farmer is found by exact mobile number through a
+      logged lookup that returns a name and nothing else
+- [x] Offline capture and sync (FR-13): a record saved without signal is kept on
+      the device and replayed; a replay is recognised and changes nothing; a
+      clash is **held for a person to resolve, never merged and never dropped**
+- [x] Grading (FR-14): the standard applied is recorded and immutable; the farmer
+      agrees or disagrees on their own device; a photograph of the lot is required
+      before agreement; agreeing issues a receipt number in-app at once
+- [x] Inventory (FR-15): a lot's quantity is the sum of its movements and the
+      database refuses any other value, from any role; per-commodity age limits
+      flag lots held too long; transfers leave one site and count at the other
+      only on receipt
+- [x] Write-offs (FR-16): quantity, reason, responsible stage and value; above a
+      threshold — measured across one person's last 24 hours, so splitting a loss
+      does not avoid review — a second person must approve. Loss is reported
+      against G2's 5% target
+- [x] 126 further database assertions; 264 in total
 
 ## Next (ordered backlog)
 
-- [ ] **M3 — Bagsakan operations.** Intake, grading, inventory, write-off
-      (FR-13 to FR-16), including offline capture and conflict-surfacing sync
 - [ ] **M5 — Logistics.** Provider onboarding, job assignment, tracking, proof of
       delivery (FR-17 to FR-20)
+
+### Open from M3
+
+- [ ] **No grading standard is seeded.** PRD Q11 is unanswered, and a made-up
+      grade scale would decide what farmers are paid. Intake cannot start at a
+      site until the trading desk enters the real standard for a commodity
+- [ ] **The two M3 thresholds are placeholders**: 72 hours before a lot is
+      flagged, and PHP 5,000 before a write-off needs approval. Both are
+      `platform_settings` rows for operations to set
+- [ ] **The receipt is in-app only.** FR-14 allows SMS or in-app; SMS waits on the
+      gateway decision, as FR-8 does
+- [ ] **Offline capture needs the page already open.** There is no service
+      worker, so the intake screen cannot be *opened* without signal, and an
+      offline record cannot be matched to a listing — it is saved as a walk-in
+      and reconciled on sync
+- [ ] **Intake cannot be matched to a forward contract.** FR-13 names contracts;
+      they arrive with FR-10 at M7
+- [ ] **Granting the operator role has no screen.** Sites and staff do; roles are
+      still granted in the database, as every role has been since M1
+- [ ] **Dispatch is not tied to a delivery job.** It records a movement with a
+      reason; M5 links it to the job that carries it
+- [ ] **A disputed intake has no resolution path beyond void-and-reweigh.** FR-21
+      dispute handling is Vault-era work
 
 ### Carried forward
 

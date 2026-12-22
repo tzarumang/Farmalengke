@@ -13,6 +13,8 @@ export const LISTING_STATUSES = [
   'committed',
   'withdrawn',
   'expired',
+  // Set by the database when the farmer agrees the intake at a bagsakan.
+  'delivered',
 ] as const;
 
 export const statusLabels: Record<(typeof LISTING_STATUSES)[number], string> = {
@@ -21,6 +23,7 @@ export const statusLabels: Record<(typeof LISTING_STATUSES)[number], string> = {
   committed: 'Reserved',
   withdrawn: 'Withdrawn',
   expired: 'Expired',
+  delivered: 'Delivered',
 };
 
 export const listingInputSchema = z

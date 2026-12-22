@@ -1,0 +1,54 @@
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+
+.lotActions { display: grid; gap: var(--space-2); }
+
+.details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+}
+
+.details > summary {
+  cursor: pointer;
+  min-height: var(--tap-target);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.details[open] > summary { margin-bottom: var(--space-3); }
+
+.note { color: var(--color-fg-muted); font-size: var(--text-sm); }
+
+.done { color: var(--color-fg-muted); margin: 0; }
+
+.fileLabel { display: inline-block; cursor: pointer; }
+
+.fileLabelText {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+
+/* Visually hidden but focusable, so the label works as the control. */
+.file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fileLabel:focus-within .fileLabelText {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

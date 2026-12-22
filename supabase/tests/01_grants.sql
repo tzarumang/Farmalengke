@@ -62,3 +62,36 @@ grant execute on function public.is_cooperative_officer(uuid, uuid) to authentic
 grant execute on function public.respond_to_invitation(uuid, boolean) to authenticated;
 grant execute on function public.leave_cooperative(uuid) to authenticated;
 grant execute on function public.group_ceiling_breach(uuid, numeric) to authenticated;
+
+-- M3.
+grant select, insert, update, delete on public.bagsakan_sites        to authenticated;
+grant select, insert, update, delete on public.site_staff            to authenticated;
+grant select, insert, update, delete on public.grading_standards     to authenticated;
+grant select, insert, update, delete on public.commodity_hold_limits to authenticated;
+grant select, insert, update, delete on public.intakes               to authenticated;
+grant select, insert, update, delete on public.intake_sync_conflicts to authenticated;
+grant select, insert, update, delete on public.inventory_lots        to authenticated;
+grant select, insert, update, delete on public.inventory_movements   to authenticated;
+grant select, insert, update, delete on public.inventory_transfers   to authenticated;
+grant select, insert, update, delete on public.write_offs            to authenticated;
+
+grant execute on function public.is_site_staff(uuid) to authenticated;
+grant execute on function public.is_any_site_staff() to authenticated;
+grant execute on function public.try_uuid(text) to authenticated;
+grant execute on function public.hold_limit_hours(uuid) to authenticated;
+grant execute on function public.find_farmer_by_mobile(text) to authenticated;
+grant execute on function public.intake_candidates(uuid) to authenticated;
+grant execute on function public.record_intake(uuid, uuid, uuid, public.intake_match_kind, uuid, uuid, numeric, numeric, uuid, text, timestamptz, uuid) to authenticated;
+grant execute on function public.attach_intake_photo(uuid, text) to authenticated;
+grant execute on function public.respond_to_intake(uuid, boolean, text) to authenticated;
+grant execute on function public.void_intake(uuid, text) to authenticated;
+grant execute on function public.resolve_intake_conflict(uuid, public.intake_conflict_resolution, text) to authenticated;
+grant execute on function public.dispatch_lot(uuid, numeric, text) to authenticated;
+grant execute on function public.assign_lot_to_order(uuid, uuid) to authenticated;
+grant execute on function public.transfer_lot(uuid, uuid, numeric, text) to authenticated;
+grant execute on function public.receive_transfer(uuid) to authenticated;
+grant execute on function public.request_write_off(uuid, numeric, text, public.write_off_stage) to authenticated;
+grant execute on function public.decide_write_off(uuid, boolean, text) to authenticated;
+grant execute on function public.site_loss_report(uuid, timestamptz, timestamptz) to authenticated;
+
+revoke update, delete on public.inventory_movements from anon, authenticated;
