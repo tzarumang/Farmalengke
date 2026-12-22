@@ -343,6 +343,10 @@ create table public.inventory_transfers (
   id               uuid primary key default gen_random_uuid(),
   from_lot_id      uuid not null references public.inventory_lots (id) on delete restrict,
   to_site_id       uuid not null references public.bagsakan_sites (id) on delete restrict,
+  -- Copied from the lot: the receiving site cannot read stock at the sending
+  -- site, and has to know what is on the truck.
+  commodity_id     uuid not null references public.commodities (id),
+  grade            text not null,
   quantity_kg      numeric(12, 3) not null,
   reason           text not null,
   sent_by          uuid not null references auth.users (id),
@@ -395,8 +399,10 @@ begin
     raise exception 'a movement needs a reason' using errcode = 'check_violation';
   end if;
 
-  insert into public.inventory_transfers (from_lot_id, to_site_id, quantity_kg, reason, sent_by)
-  values (p_lot_id, p_to_site_id, p_quantity_kg, btrim(p_reason), auth.uid())
+  insert into public.inventory_transfers
+    (from_lot_id, to_site_id, commodity_id, grade, quantity_kg, reason, sent_by)
+  values (p_lot_id, p_to_site_id, v_lot.commodity_id, v_lot.grade, p_quantity_kg,
+          btrim(p_reason), auth.uid())
   returning id into v_transfer;
 
   insert into public.inventory_movements (lot_id, movement_type, quantity_kg, reason, moved_by)

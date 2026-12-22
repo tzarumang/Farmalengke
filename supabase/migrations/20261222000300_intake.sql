@@ -26,6 +26,9 @@ create table public.intakes (
 
   site_id                uuid not null references public.bagsakan_sites (id) on delete restrict,
   farmer_id              uuid not null references public.profiles (id) on delete restrict,
+  -- The farmer's name as registered on the day, copied so the site can show who
+  -- a record is for without operators being able to read profiles.
+  farmer_name            text,
   -- Taken from the session by record_intake(), never from its arguments.
   operator_id            uuid not null references public.profiles (id) on delete restrict,
 
@@ -321,6 +324,7 @@ declare
   v_conflict  uuid;
   v_intake    uuid;
   v_tare      numeric := coalesce(p_tare_weight_kg, 0);
+  v_name      text;
 begin
   if v_operator is null then
     raise exception 'not signed in' using errcode = 'insufficient_privilege';
@@ -494,13 +498,15 @@ begin
     end if;
   end if;
 
+  select p.display_name into v_name from public.profiles p where p.id = p_farmer_id;
+
   insert into public.intakes (
-    site_id, farmer_id, operator_id, commodity_id, match_kind, listing_id,
+    site_id, farmer_id, farmer_name, operator_id, commodity_id, match_kind, listing_id,
     order_line_id, gross_weight_kg, tare_weight_kg, grading_standard_id,
     grading_standard_name, grade, arrived_at, client_reference
   )
   values (
-    p_site_id, p_farmer_id, v_operator, p_commodity_id, p_match_kind, p_listing_id,
+    p_site_id, p_farmer_id, v_name, v_operator, p_commodity_id, p_match_kind, p_listing_id,
     p_order_line_id, p_gross_weight_kg, v_tare, p_grading_standard_id,
     v_standard.name, p_grade, p_arrived_at, p_client_reference
   )
@@ -701,12 +707,14 @@ begin
     -- deliberately not attached to the listing or order the first intake holds.
     -- Still attributed to the operator who weighed it, not to whoever resolved.
     insert into public.intakes (
-      site_id, farmer_id, operator_id, commodity_id, match_kind,
+      site_id, farmer_id, farmer_name, operator_id, commodity_id, match_kind,
       gross_weight_kg, tare_weight_kg, grading_standard_id, grading_standard_name,
       grade, arrived_at, client_reference
     )
     values (
-      v_conflict.site_id, (s ->> 'farmer_id')::uuid, v_conflict.operator_id,
+      v_conflict.site_id, (s ->> 'farmer_id')::uuid,
+      (select p.display_name from public.profiles p where p.id = (s ->> 'farmer_id')::uuid),
+      v_conflict.operator_id,
       (s ->> 'commodity_id')::uuid, 'walk_in',
       (s ->> 'gross_weight_kg')::numeric, (s ->> 'tare_weight_kg')::numeric,
       v_standard.id, v_standard.name, s ->> 'grade',
@@ -751,6 +759,7 @@ begin
   -- change. What was weighed, for whom and by whom is fixed from the start.
   if new.site_id is distinct from old.site_id
      or new.farmer_id is distinct from old.farmer_id
+     or new.farmer_name is distinct from old.farmer_name
      or new.operator_id is distinct from old.operator_id
      or new.commodity_id is distinct from old.commodity_id
      or new.match_kind is distinct from old.match_kind
