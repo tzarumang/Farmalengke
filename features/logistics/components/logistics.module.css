@@ -1,0 +1,44 @@
+.check {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-target);
+  margin-bottom: var(--space-3);
+}
+
+.check input { width: 1.25rem; height: 1.25rem; flex: none; margin-top: 0.15rem; }
+
+.fieldset {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.fieldset legend { font-weight: 600; padding: 0 var(--space-2); }
+
+.error { font-weight: 600; margin: 0; }
+
+.note { color: var(--color-fg-muted); font-size: var(--text-sm); margin: var(--space-2) 0 0; }
+
+.fileField { margin-bottom: var(--space-4); }
+
+.fileFieldLabel { display: block; font-weight: 600; margin-bottom: var(--space-1); }
+
+.fileField input[type='file'] { max-width: 100%; min-height: var(--tap-target); }
+
+.canvasLabel { font-weight: 600; margin: 0 0 var(--space-1); }
+
+/* White in both themes: a signature is ink on paper, and it is stored that way. */
+.canvas {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 600 / 220;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+  touch-action: none;
+}
+
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0 var(--space-4); }
